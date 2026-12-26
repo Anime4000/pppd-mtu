@@ -1,0 +1,19 @@
+pppd with its PPPoE plug-in inside, for a static program without dlopen.
+Written for Nijika Luna. Only with -DNIJIKA_PPPOE. License as the file.
+
+--- a/pppd/main.c
++++ b/pppd/main.c
+@@ -427,6 +427,13 @@
+      * Initialize the default channel.
+      */
+     tty_init();
++#ifdef NIJIKA_PPPOE
++    /* The PPPoE plug-in is a part of this static program */
++    {
++	extern void nijika_pppoe_init(void);
++	nijika_pppoe_init();
++    }
++#endif
+ 
+     progname = *argv;
+ 

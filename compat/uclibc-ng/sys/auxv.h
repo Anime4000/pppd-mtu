@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
+/* SPDX-FileCopyrightText: 2026 Anime4000, ryukura (https://github.com/ryukora) */
 /* uClibc-ng has no getauxval(). pppd asks one thing: does it run with more rights than its caller. */
 #ifndef NIJIKA_AUXV_H
 #define NIJIKA_AUXV_H

@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
+/* SPDX-FileCopyrightText: 2026 Anime4000, ryukura (https://github.com/ryukora) */
 /* uClibc-ng of this firmware has no login records. pppd writes some: they go nowhere. */
 #ifndef NIJIKA_UTMP_H
 #define NIJIKA_UTMP_H

@@ -1,0 +1,23 @@
+The negotiated MRU for the script ip-up, as MRU in its environment.
+Written for Nijika Luna. License as the file.
+
+--- a/pppd/lcp.c
++++ b/pppd/lcp.c
+@@ -1877,6 +1877,7 @@
+     lcp_options *go = &lcp_gotoptions[f->unit];
+     lcp_options *ao = &lcp_allowoptions[f->unit];
+     int mtu, mru;
++    char number[8];
+ 
+     if (!go->neg_magicnumber)
+ 	go->magicnumber = 0;
+@@ -1894,6 +1895,9 @@
+      */
+     mtu = ho->neg_mru? ho->mru: PPP_MRU;
+     mru = go->neg_mru? MAX(wo->mru, go->mru): PPP_MRU;
++    /* Nijika Luna: for ip-up, the kernel does not tell it */
++    slprintf(number, sizeof(number), "%d", mru);
++    ppp_script_setenv("MRU", number, 0);
+ #ifdef PPP_WITH_MULTILINK
+     if (!(multilink && go->neg_mrru && ho->neg_mrru))
+ #endif /* PPP_WITH_MULTILINK */

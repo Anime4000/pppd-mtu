@@ -1,0 +1,126 @@
+Two options. send-mru: the MRU option goes out for 1500 too, which is the default of PPP and is left out
+otherwise. ignore-peer-mru: the MTU stays as set, whatever the server gives in PPP-Max-Payload and in its MRU.
+The log has the tag of PADS and both MRU values. MRU of ip-up is the one that the server accepted.
+Written for Nijika Luna. License as the files.
+
+--- a/pppd/lcp.c
++++ b/pppd/lcp.c
+@@ -91,6 +91,10 @@
+ bool	lax_recv = 0;		/* accept control chars in asyncmap */
+ bool	noendpoint = 0;		/* don't send/accept endpoint discriminator */
+ 
++bool	lcp_send_mru = 0;	/* Nijika Luna: ask for the MRU of 1500 too */
++bool	lcp_ignore_peer_mru = 0;	/* Nijika Luna: MTU as set, whatever the peer takes */
++#define ASK_MRU(go)	((go)->mru != DEFMRU || lcp_send_mru)
++
+ static int noopt(char **);
+ 
+ #ifdef PPP_WITH_MULTILINK
+@@ -182,6 +186,11 @@
+     { "lcp-max-failure", o_int, &lcp_fsm[0].maxnakloops,
+       "Set limit on number of LCP configure-naks", OPT_PRIO },
+ 
++    { "send-mru", o_bool, &lcp_send_mru,
++      "Send the MRU option for 1500 too", 1 },
++    { "ignore-peer-mru", o_bool, &lcp_ignore_peer_mru,
++      "Use our MTU, not the MRU or PPP-Max-Payload of the peer", 1 },
++
+     { "receive-all", o_bool, &lax_recv,
+       "Accept all received control characters", 1 },
+ 
+@@ -679,7 +688,7 @@
+      * accept more than one.  We prefer EAP first, then CHAP, then
+      * PAP.
+      */
+-    return (LENCISHORT(go->neg_mru && go->mru != DEFMRU) +
++    return (LENCISHORT(go->neg_mru && ASK_MRU(go)) +
+ 	    LENCILONG(go->neg_asyncmap && go->asyncmap != 0xFFFFFFFF) +
+ 	    LENCISHORT(go->neg_eap) +
+ 	    LENCICHAP(!go->neg_eap && go->neg_chap) +
+@@ -751,7 +760,7 @@
+ 	    PUTCHAR(val[i], ucp); \
+     }
+ 
+-    ADDCISHORT(CI_MRU, go->neg_mru && go->mru != DEFMRU, go->mru);
++    ADDCISHORT(CI_MRU, go->neg_mru && ASK_MRU(go), go->mru);
+     ADDCILONG(CI_ASYNCMAP, go->neg_asyncmap && go->asyncmap != 0xFFFFFFFF,
+ 	      go->asyncmap);
+     ADDCISHORT(CI_AUTHTYPE, go->neg_eap, PPP_EAP);
+@@ -897,7 +906,7 @@
+ 	} \
+     }
+ 
+-    ACKCISHORT(CI_MRU, go->neg_mru && go->mru != DEFMRU, go->mru);
++    ACKCISHORT(CI_MRU, go->neg_mru && ASK_MRU(go), go->mru);
+     ACKCILONG(CI_ASYNCMAP, go->neg_asyncmap && go->asyncmap != 0xFFFFFFFF,
+ 	      go->asyncmap);
+     ACKCISHORT(CI_AUTHTYPE, go->neg_eap, PPP_EAP);
+@@ -1046,7 +1055,7 @@
+      * If they send us a bigger MRU than what we asked, accept it, up to
+      * the limit of the default MRU we'd get if we didn't negotiate.
+      */
+-    if (go->neg_mru && go->mru != DEFMRU) {
++    if (go->neg_mru && ASK_MRU(go)) {
+ 	NAKCISHORT(CI_MRU, neg_mru,
+ 		   if (cishort <= wo->mru || cishort <= DEFMRU)
+ 		       try.mru = cishort;
+@@ -1237,7 +1246,7 @@
+ 
+ 	switch (citype) {
+ 	case CI_MRU:
+-	    if ((go->neg_mru && go->mru != DEFMRU)
++	    if ((go->neg_mru && ASK_MRU(go))
+ 		|| no.neg_mru || cilen != CILEN_SHORT)
+ 		goto bad;
+ 	    GETSHORT(cishort, p);
+@@ -1896,8 +1905,11 @@
+     mtu = ho->neg_mru? ho->mru: PPP_MRU;
+     mru = go->neg_mru? MAX(wo->mru, go->mru): PPP_MRU;
+     /* Nijika Luna: for ip-up, the kernel does not tell it */
+-    slprintf(number, sizeof(number), "%d", mru);
++    slprintf(number, sizeof(number), "%d", go->neg_mru? go->mru: PPP_MRU);
+     ppp_script_setenv("MRU", number, 0);
++    info("LCP: MRU %s, peer MRU %d%s", number, mtu, ho->neg_mru? "": " (default)");
++    if (lcp_ignore_peer_mru)
++	mtu = ao->mru;
+ #ifdef PPP_WITH_MULTILINK
+     if (!(multilink && go->neg_mrru && ho->neg_mrru))
+ #endif /* PPP_WITH_MULTILINK */
+--- a/pppd/plugins/pppoe/discovery.c
++++ b/pppd/plugins/pppoe/discovery.c
+@@ -17,6 +17,7 @@
+ #include <pppd/pppd.h>
+ #include <pppd/fsm.h>
+ #include <pppd/lcp.h>
++extern bool lcp_ignore_peer_mru;	/* Nijika Luna: lcp.c */
+ 
+ #include <string.h>
+ #include <stdlib.h>
+@@ -211,7 +212,7 @@
+ 	    memcpy(&mru, data, sizeof(mru));
+ 	    mru = ntohs(mru);
+ 	    info("Max-Payload: %u", (unsigned) mru);
+-	    if (mru >= ETH_PPPOE_MTU && conn->discoveryState != STATE_RECEIVED_PADO) {
++	    if (mru >= ETH_PPPOE_MTU && !lcp_ignore_peer_mru && conn->discoveryState != STATE_RECEIVED_PADO) {
+ 		if (conn->mtu > mru)
+ 		    conn->mtu = mru;
+ 		if (conn->mru > mru)
+@@ -263,7 +264,8 @@
+ 	if (len == sizeof(mru)) {
+ 	    memcpy(&mru, data, sizeof(mru));
+ 	    mru = ntohs(mru);
+-	    if (mru >= ETH_PPPOE_MTU) {
++	    info("PADS: Max-Payload: %u", (unsigned) mru);
++	    if (mru >= ETH_PPPOE_MTU && !lcp_ignore_peer_mru) {
+ 		if (conn->mtu > mru)
+ 		    conn->mtu = mru;
+ 		if (conn->mru > mru)
+@@ -719,7 +721,7 @@
+ 	timeout *= 2;
+     } while (conn->discoveryState == STATE_SENT_PADR);
+ 
+-    if (!conn->seenMaxPayload) {
++    if (!conn->seenMaxPayload && !lcp_ignore_peer_mru) {
+ 	/* RFC 4638: MUST limit MTU/MRU to 1492 */
+ 	if (conn->mtu > ETH_PPPOE_MTU)
+ 	    conn->mtu = ETH_PPPOE_MTU;

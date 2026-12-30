@@ -1,0 +1,22 @@
+pppd-mtu
+Copyright 2026 Anime4000, ryukura (https://github.com/ryukora)
+
+License
+  Each patch has the license of the files that it changes:
+    pppd/main.c, pppd/lcp.c                   the BSD-style license of Carnegie Mellon University in
+                                              the head of the file. main.c also has that of Paul Mackerras
+    pppd/plugins/pppoe/discovery.c            Copyright (C) 1999 by Roaring Penguin Software Inc. The file has
+                                              no license text of its own. Its neighbours in the plug-in are
+                                              GPL-2.0-or-later
+    pppd/plugins/pppoe/pppoe-discovery.c      GPL-2.0-or-later
+  All other files of this repository are GPL-2.0-only, see LICENSE, as in Nijika Luna.
+
+Origin
+  Nijika Luna, https://github.com/Anime4000/nijika-luna, GPL-2.0-only
+    patches/0001 to 0003 from packages/ppp, not changed. compat/uclibc-ng from packages/ppp/include, not
+    changed. Their commits are in the history here with author, date and message. "Imported-from" in
+    each one names the original commit.
+  Written for this repository: patches/0004, apply.sh, tests.
+
+Upstream, not included here
+  ppp, https://github.com/ppp-project/ppp, version 2.5.5. The patches contain lines of it as context.

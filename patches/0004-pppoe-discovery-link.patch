@@ -4,7 +4,7 @@ Only a build with plug-ins needs it, Nijika Luna has none. Written for pppd-mtu.
 
 --- a/pppd/plugins/pppoe/pppoe-discovery.c
 +++ b/pppd/plugins/pppoe/pppoe-discovery.c
-@@ -31,6 +31,8 @@
+@@ -30,6 +30,8 @@
  int debug;
  int got_sigterm;
  int pppoe_verbose;

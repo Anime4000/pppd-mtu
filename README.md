@@ -124,7 +124,8 @@ know the sizes of a session that it does not see. Two patches are for that:
 Configure with `--disable-plugins` and `-DNIJIKA_PPPOE`, build the four files of the plug-in with another name for `plugin_init`, and link them in:
 
 ```sh
-./configure --disable-plugins CFLAGS="-O2 -DNIJIKA_PPPOE"
+./configure --disable-plugins --without-openssl --without-pcap --without-pam \
+	--disable-eaptls --disable-peap --disable-microsoft-extensions CFLAGS="-O2 -DNIJIKA_PPPOE"
 for f in plugin discovery if common; do
 	gcc -O2 -DHAVE_CONFIG_H -DPLUGIN -DSYSCONFDIR='"/etc"' \
 		-Dplugin_init=nijika_pppoe_init -Dpppd_version=nijika_pppoe_version \
@@ -134,7 +135,8 @@ done
 make -C pppd pppd LIBS="$o -lcrypt"
 ```
 
-For a static program add `LDFLAGS=-static`. uClibc-ng has no `utmp.h`, `lastlog.h` and `getauxval()`: add `-I` with the path of
+This leaves PAP and CHAP with MD5 for the login. For a static program add `LDFLAGS=-all-static` to `make`. `LDFLAGS=-static` is not enough with a
+toolchain that has shared libraries too: libtool takes it for itself. uClibc-ng has no `utmp.h`, `lastlog.h` and `getauxval()`: add `-I` with the path of
 [compat/uclibc-ng](compat/uclibc-ng). The options file then has `nic-eth0.500` without the `plugin` line.
 
 ## Tests

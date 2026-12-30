@@ -24,7 +24,9 @@ ls "$top/patches" | grep '\.patch$' | sort >"$w/files"
 sort "$top/patches/series" | cmp - "$w/files" || { echo "patches/series and patches/ differ"; exit 1; }
 
 opt="--without-openssl --without-pcap --without-pam --disable-eaptls --disable-peap --disable-microsoft-extensions"
-for b in upstream plugin builtin; do
+jobs=$(($(nproc) / 3 + 1))
+build() { # build <variant>
+	b=$1
 	mkdir "$w/$b"
 	tar xzf "$tar" -C "$w/$b" --strip-components=1
 	[ $b = upstream ] || step $b-apply "$top/apply.sh" "$w/$b"
@@ -32,7 +34,7 @@ for b in upstream plugin builtin; do
 	if [ $b != builtin ]; then
 		# shellcheck disable=SC2086 # the options are words
 		step $b-configure ./configure $opt
-		step $b-make make -j"$(nproc)"
+		step $b-make make -j$jobs
 	else
 		# As in the README
 		# shellcheck disable=SC2086
@@ -44,16 +46,22 @@ for b in upstream plugin builtin; do
 				-I. -Ipppd/plugins/pppoe -c -o "pppoe_$f.o" "pppd/plugins/pppoe/$f.c"
 			o="$o $w/$b/pppoe_$f.o"
 		done
-		step $b-make make -C pppd -j"$(nproc)" pppd LIBS="$o -lcrypt"
+		step $b-make make -C pppd -j$jobs pppd LIBS="$o -lcrypt"
 	fi
 	echo "ok   build $b"
-done
+}
+# At the same time, each in its own tree
+build upstream & p1=$!
+build plugin & p2=$!
+build builtin & p3=$!
+rc=0
+for p in $p1 $p2 $p3; do wait $p || rc=1; done
+[ $rc = 0 ] || exit 1
 cd "$top"
 if [ "$(id -u)" != 0 ] || ! [ -c /dev/ppp ] || ! [ -c /dev/net/tun ]; then
 	echo "SKIP sessions: they need root, /dev/ppp and /dev/net/tun"
 	exit 0
 fi
-rc=0
 for b in upstream plugin builtin; do
 	python3 tests/session.py $b "$w/$b" || rc=1
 done

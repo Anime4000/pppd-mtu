@@ -1,0 +1,15 @@
+pppoe-discovery links again after 0003. It is built from the same discovery.c as the plug-in, but without
+lcp.c, so it needs its own lcp_ignore_peer_mru. The value stays 0: the program works as upstream.
+Only a build with plug-ins needs it, Nijika Luna has none. Written for pppd-mtu. License as the file.
+
+--- a/pppd/plugins/pppoe/pppoe-discovery.c
++++ b/pppd/plugins/pppoe/pppoe-discovery.c
+@@ -31,6 +31,8 @@
+ int debug;
+ int got_sigterm;
+ int pppoe_verbose;
++extern bool lcp_ignore_peer_mru;
++bool lcp_ignore_peer_mru = 0;	/* pppd-mtu: for discovery.c, in pppd it is in lcp.c */
+ static FILE *debugFile;
+ 
+ void
